@@ -1,0 +1,75 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.floating-icon-container {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  background: rgba(99, 102, 241, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: all 0.2s ease-out;
+  opacity: 0.85;
+}
+
+.floating-icon-container:hover,
+.floating-icon-container.hovered {
+  opacity: 1;
+  transform: scale(1.1);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.6);
+}
+
+.floating-icon-container.pulsing {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.icon {
+  color: white;
+  transition: transform 0.2s ease-out;
+}
+
+.floating-icon-container:hover .icon,
+.floating-icon-container.hovered .icon {
+  transform: rotate(10deg);
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+  50% {
+    box-shadow: 0 4px 20px rgba(99, 102, 241, 0.8);
+  }
+}
+
+/* Smooth fade-in when window becomes visible */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+.floating-icon-container {
+  animation: fadeIn 0.15s ease-out;
+}

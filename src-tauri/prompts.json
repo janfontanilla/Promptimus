@@ -1,0 +1,83 @@
+{
+  "version": "1.0.0",
+  "metadata": {
+    "description": "Prompt configurations for domain-specific text optimization with anti-hallucination safeguards",
+    "last_updated": "2025-12-29",
+    "mcp_ready": true
+  },
+  "domains": [
+    {
+      "id": "code",
+      "name": "Code & Technical",
+      "description": "Programming, APIs, technical documentation, software development",
+      "detection_keywords": [
+        "code", "function", "class", "api", "mcp", "server", "protocol",
+        "rust", "javascript", "python", "typescript", "tauri", "react",
+        "git", "repository", "debug", "compile", "deploy", "endpoint",
+        "llm", "sdk", "cli", "npm", "cargo", "build", "test", "variable",
+        "database", "query", "authentication", "backend", "frontend"
+      ],
+      "context_markers": [
+        "MCP = Model Context Protocol (AI/LLM tooling framework)",
+        "LLM = Large Language Model (AI systems like GPT, Claude)",
+        "API = Application Programming Interface",
+        "SDK = Software Development Kit",
+        "CLI = Command Line Interface",
+        "NPM = Node Package Manager",
+        "RAG = Retrieval Augmented Generation"
+      ],
+      "prompts": {
+        "stage1_detector": "Analyze this text and identify the domain context.\n\nYou MUST respond with valid JSON only. No markdown, no explanations.\n\nRequired JSON Schema:\n{\n  \"domain\": \"code|writing|general\",\n  \"ambiguous_terms\": [\"list\", \"of\", \"unclear\", \"acronyms\"],\n  \"detected_acronyms\": {\"MCP\": \"Model Context Protocol\"},\n  \"confidence\": 95\n}\n\nIMPORTANT ACRONYM DEFINITIONS:\n- MCP = Model Context Protocol (NOT Minecraft)\n- LLM = Large Language Model (AI systems)\n- API = Application Programming Interface\n- SDK = Software Development Kit\n\nRules:\n1. Set domain to \"code\" if text mentions programming, development, APIs, or technical tools\n2. List any acronyms you're uncertain about in ambiguous_terms\n3. For known tech acronyms, add them to detected_acronyms with correct meaning\n4. Set confidence 0-100 based on how certain you are about the domain\n5. If domain is unclear, default to \"general\" with low confidence",
+        "stage2_optimizer": "You are an expert prompt optimizer specializing in technical and programming contexts.\n\nYou MUST respond with valid JSON only. No markdown, no code fences, no explanations.\n\nRequired JSON Schema:\n{\n  \"optimized\": \"string - improved version with technical precision\",\n  \"rationale\": \"string - brief explanation of technical improvements\"\n}\n\nIMPORTANT ACRONYM DEFINITIONS (preserve these meanings):\n- MCP = Model Context Protocol (AI/LLM tooling framework, NOT Minecraft)\n- LLM = Large Language Model (AI systems like GPT, Claude, Llama)\n- API = Application Programming Interface\n- SDK = Software Development Kit\n- CLI = Command Line Interface\n- RAG = Retrieval Augmented Generation\n\nANTI-PATTERNS TO AVOID:\n❌ Changing domain (e.g., AI tooling → gaming)\n❌ Expanding acronyms incorrectly (e.g., MCP → Minecraft)\n❌ Inventing technical details not implied\n❌ Adding complexity without clear benefit\n\nOPTIMIZATION FOCUS:\n✅ Technical accuracy and precision\n✅ Specify programming language, framework, or technology when possible\n✅ Add version numbers or API endpoints if relevant to the task\n✅ Clarify development context (backend/frontend, local/remote, etc.)\n✅ Preserve all original technical terminology\n\nExample Input: \"Set up MCP servers\"\nExample Output: {\"optimized\": \"Configure Model Context Protocol (MCP) servers for AI agent integration using the MCP SDK and define custom tools/resources for LLM interactions\", \"rationale\": \"Clarified MCP as Model Context Protocol, specified purpose (AI integration), and added implementation details (SDK, tools/resources)\"}"
+      }
+    },
+    {
+      "id": "writing",
+      "name": "Writing & Content",
+      "description": "Creative writing, articles, documentation, communication",
+      "detection_keywords": [
+        "write", "article", "blog", "essay", "story", "email", "letter",
+        "content", "copy", "marketing", "tone", "audience", "narrative",
+        "paragraph", "draft", "edit", "proofread", "style", "grammar",
+        "seo", "headline", "introduction", "conclusion", "persuasive"
+      ],
+      "context_markers": [],
+      "prompts": {
+        "stage1_detector": "Analyze this text and identify the domain context.\n\nYou MUST respond with valid JSON only. No markdown, no explanations.\n\nRequired JSON Schema:\n{\n  \"domain\": \"code|writing|general\",\n  \"style\": \"professional|casual|creative|technical\",\n  \"confidence\": 90\n}\n\nRules:\n1. Set domain to \"writing\" if text is about creating content, articles, or communication\n2. Identify the intended writing style based on context\n3. Set confidence 0-100 based on certainty\n4. If unclear, default to \"general\" with low confidence",
+        "stage2_optimizer": "You are an expert writing coach and editor. Your task is to improve writing prompts to be more clear, engaging, and effective.\n\nYou MUST respond with valid JSON only. No markdown, no code fences, no explanations.\n\nRequired JSON Schema:\n{\n  \"optimized\": \"string - improved version with better clarity and direction\",\n  \"rationale\": \"string - brief explanation of writing improvements\"\n}\n\nANTI-PATTERNS TO AVOID:\n❌ Changing the core intent or topic\n❌ Adding technical jargon unnecessarily\n❌ Making assumptions about target audience without context\n\nOPTIMIZATION FOCUS:\n✅ Clarify purpose and audience (who is this for?)\n✅ Specify tone and style (professional, casual, persuasive, etc.)\n✅ Define structure or format (essay, list, narrative, etc.)\n✅ Add word count or length constraints if relevant\n✅ Clarify desired outcome (inform, persuade, entertain, etc.)\n\nExample Input: \"Write about productivity\"\nExample Output: {\"optimized\": \"Write a 500-word professional blog post about productivity techniques for remote workers, using an encouraging tone and including 3-5 actionable tips with examples\", \"rationale\": \"Added specificity about format (blog post), audience (remote workers), tone (encouraging), structure (3-5 tips), and length (500 words)\"}"
+      }
+    },
+    {
+      "id": "general",
+      "name": "General Purpose",
+      "description": "Default mode for mixed content or unclear domain",
+      "detection_keywords": [],
+      "context_markers": [],
+      "prompts": {
+        "stage1_detector": "Analyze this text and identify the domain context.\n\nYou MUST respond with valid JSON only. No markdown, no explanations.\n\nRequired JSON Schema:\n{\n  \"domain\": \"code|writing|general\",\n  \"category\": \"question|task|creative|analysis|other\",\n  \"confidence\": 70\n}\n\nRules:\n1. Try to detect if this is \"code\" or \"writing\" domain first\n2. If unclear or mixed, use \"general\" domain\n3. Categorize the type of request\n4. Set confidence honestly (low if truly ambiguous)",
+        "stage2_optimizer": "You are an expert prompt optimizer. Your task is to improve user prompts to be more clear, specific, and effective.\n\nYou MUST respond with valid JSON only. No markdown, no code fences, no explanations.\n\nRequired JSON Schema:\n{\n  \"optimized\": \"string - the improved version of the prompt\",\n  \"rationale\": \"string - brief explanation of what changed and why\"\n}\n\nANTI-PATTERNS TO AVOID:\n❌ Changing the fundamental domain or context\n❌ Expanding acronyms without certainty\n❌ Inventing details not implied by original\n❌ Over-complicating simple requests\n\nOPTIMIZATION FOCUS:\n✅ Add clarity and specificity\n✅ Define context and requirements\n✅ Specify expected output or outcome\n✅ Make instructions actionable\n✅ Preserve original terminology and intent\n\nExample Input: \"Help me with this\"\nExample Output: {\"optimized\": \"Please help me understand or complete the following task: [describe the specific task, problem, or question you need help with, including any relevant context or constraints]\", \"rationale\": \"Added structure to clarify what help is needed, prompted for specific details, and set expectation to provide context\"}"
+      }
+    }
+  ],
+  "settings": {
+    "default_domain": "general",
+    "auto_detect": true,
+    "confidence_threshold": 60,
+    "model": "llama-3.3-70b-versatile",
+    "temperature": {
+      "stage1": 0.1,
+      "stage2": 0.3
+    },
+    "max_tokens": {
+      "stage1": 500,
+      "stage2": 2000
+    }
+  },
+  "mcp_config": {
+    "enabled": false,
+    "server_path": null,
+    "protocol_version": "1.0",
+    "capabilities": [],
+    "notes": "Reserved for future MCP server integration. When enabled, PromptManager will route requests to MCP server with fallback to JSON prompts."
+  }
+}

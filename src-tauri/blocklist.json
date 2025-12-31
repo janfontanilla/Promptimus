@@ -1,0 +1,34 @@
+{
+  "blocked_apps": [
+    "1password",
+    "bitwarden",
+    "keepass",
+    "lastpass",
+    "dashlane",
+    "enpass",
+    "roboform",
+    "banking",
+    "finance",
+    "wallet",
+    "paypal",
+    "venmo",
+    "cashapp",
+    "crypto",
+    "metamask"
+  ],
+  "blocked_keywords": [
+    "password",
+    "pin entry",
+    "secure input",
+    "credit card",
+    "ssn",
+    "social security",
+    "bank account",
+    "routing number",
+    "cvv",
+    "security code",
+    "private key",
+    "seed phrase",
+    "mnemonic"
+  ]
+}

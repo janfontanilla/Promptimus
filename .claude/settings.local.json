@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(test:*)",
+      "Bash(cargo check:*)",
+      "Bash(npm run tauri:*)",
+      "Bash(taskkill:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(tasklist:*)",
+      "Bash(explorer \"C:\\\\Users\\\\janfo\\\\OneDrive\\\\Desktop\\\\Promptimus\\\\promptimus\")",
+      "Bash(start \"\" \"C:\\\\Users\\\\janfo\\\\OneDrive\\\\Desktop\\\\Promptimus\\\\promptimus\")",
+      "Bash(timeout:*)",
+      "WebSearch",
+      "Bash(ping:*)",
+      "Bash(move /Y \"C:\\\\Users\\\\janfo\\\\OneDrive\\\\Desktop\\\\Promptimus\\\\promptimus\\\\src-tauri\\\\src\\\\llm.rs.tmp\" \"C:\\\\Users\\\\janfo\\\\OneDrive\\\\Desktop\\\\Promptimus\\\\promptimus\\\\src-tauri\\\\src\\\\llm.rs\")",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)"
+    ]
+  }
+}
