@@ -27,6 +27,7 @@ function Overlay() {
   const [detectedDomain, setDetectedDomain] = useState<string>("");
   const [detectedAcronyms, setDetectedAcronyms] = useState<Record<string, string>>({});
   const [confidence, setConfidence] = useState<number>(0);
+  const [isReplacing, setIsReplacing] = useState(false);
 
   useEffect(() => {
     console.log("🎯 Overlay component mounted, setting up event listeners...");
@@ -126,20 +127,37 @@ function Overlay() {
       });
   };
 
-  const handleReplace = () => {
-    invoke("restore_clipboard", { text: optimizedText })
-      .then(() => {
-        return invoke("simulate_paste");
-      })
-      .then(() => {
-        return invoke("hide_overlay");
-      })
-      .catch((err) => {
-        const errorMsg = `Failed to replace: ${err}`;
-        console.error(errorMsg);
-        setError(errorMsg);
-        setShowErrorDialog(true);
-      });
+  const handleReplace = async () => {
+    console.log("🔄 Attempting text replacement");
+    setIsReplacing(true);
+
+    try {
+      // Try Windows UI Automation first (fastest, most reliable)
+      await invoke("replace_focused_field_text", { text: optimizedText });
+      console.log("✅ Replaced via UI Automation");
+      await invoke("hide_overlay");
+      setIsReplacing(false);
+      return;
+    } catch (uiaError) {
+      console.warn("⚠️  UI Automation replacement failed:", uiaError);
+      console.log("ℹ️  Falling back to clipboard paste");
+    }
+
+    try {
+      // Fallback to clipboard + simulate paste
+      await invoke("restore_clipboard", { text: optimizedText });
+      await invoke("simulate_paste");
+      console.log("✅ Replaced via clipboard paste");
+      await invoke("hide_overlay");
+    } catch (err) {
+      console.error("❌ All replacement methods failed:", err);
+      const errorMsg = `Failed to replace text: ${err}`;
+      setError(errorMsg);
+      setShowErrorDialog(true);
+      // Keep overlay open so user can retry or copy manually
+    } finally {
+      setIsReplacing(false);
+    }
   };
 
   const handleCloseErrorDialog = () => {
@@ -232,9 +250,9 @@ function Overlay() {
           <button
             className="btn btn-replace"
             onClick={handleReplace}
-            disabled={!isComplete || isLoading}
+            disabled={!isComplete || isLoading || isReplacing}
           >
-            Replace Text
+            {isReplacing ? "Replacing..." : "Replace Text"}
           </button>
           <button className="btn btn-cancel" onClick={handleCancel}>
             Cancel

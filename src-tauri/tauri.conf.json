@@ -15,7 +15,8 @@
         "label": "main",
         "title": "promptimus",
         "width": 800,
-        "height": 600
+        "height": 600,
+        "dragDropEnabled": false
       }
     ],
     "security": {

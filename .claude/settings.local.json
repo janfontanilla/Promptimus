@@ -15,7 +15,19 @@
       "Bash(ping:*)",
       "Bash(move /Y \"C:\\\\Users\\\\janfo\\\\OneDrive\\\\Desktop\\\\Promptimus\\\\promptimus\\\\src-tauri\\\\src\\\\llm.rs.tmp\" \"C:\\\\Users\\\\janfo\\\\OneDrive\\\\Desktop\\\\Promptimus\\\\promptimus\\\\src-tauri\\\\src\\\\llm.rs\")",
       "WebFetch(domain:github.com)",
-      "WebFetch(domain:raw.githubusercontent.com)"
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(find:*)",
+      "Bash(cargo build:*)",
+      "Bash(npm install)",
+      "Bash(cargo tree:*)",
+      "Bash(cargo --version:*)",
+      "Bash(dir:*)",
+      "Bash(npm --version:*)",
+      "Bash(node --version:*)",
+      "Bash(rustc:*)",
+      "Bash(if exist NUL echo File exists)",
+      "Bash(cat:*)",
+      "Bash(npm run build:*)"
     ]
   }
 }

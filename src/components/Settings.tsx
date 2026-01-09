@@ -11,6 +11,22 @@ interface DomainInfo {
   description: string;
 }
 
+interface FocusMonitorConfig {
+  poll_interval_ms: number;
+  debounce_ms: number;
+  enabled: boolean;
+}
+
+interface FocusMonitorMetrics {
+  poll_count: number;
+  text_fields_detected: number;
+  icons_shown: number;
+  avg_poll_time_us: number;
+  max_poll_time_us: number;
+  error_count: number;
+  uptime_seconds: number;
+}
+
 export function Settings({ onClose }: SettingsProps) {
   const [apiKey, setApiKey] = useState("");
   const [saved, setSaved] = useState(false);
@@ -18,6 +34,15 @@ export function Settings({ onClose }: SettingsProps) {
   const [selectedMode, setSelectedMode] = useState("auto");
   const [hotkey, setHotkey] = useState<string>("");
   const [error, setError] = useState("");
+
+  // Focus Monitor state (Sprint 6)
+  const [focusMonitorRunning, setFocusMonitorRunning] = useState(false);
+  const [focusMonitorConfig, setFocusMonitorConfig] = useState<FocusMonitorConfig>({
+    poll_interval_ms: 100,
+    debounce_ms: 300,
+    enabled: false,
+  });
+  const [focusMonitorMetrics, setFocusMonitorMetrics] = useState<FocusMonitorMetrics | null>(null);
 
   useEffect(() => {
     const storedKey = localStorage.getItem("openai_api_key");
@@ -40,7 +65,76 @@ export function Settings({ onClose }: SettingsProps) {
         if (key) setHotkey(key);
       })
       .catch(err => console.error("Failed to load hotkey:", err));
+
+    // Load focus monitor state (Sprint 6)
+    loadFocusMonitorState();
   }, []);
+
+  // Load focus monitor state from backend
+  const loadFocusMonitorState = async () => {
+    try {
+      const running = await invoke<boolean>("is_focus_monitor_running");
+      setFocusMonitorRunning(running);
+
+      const config = await invoke<FocusMonitorConfig>("get_focus_monitor_config");
+      setFocusMonitorConfig(config);
+
+      if (running) {
+        const metrics = await invoke<FocusMonitorMetrics>("get_focus_monitor_metrics");
+        setFocusMonitorMetrics(metrics);
+      }
+    } catch (err) {
+      console.error("Failed to load focus monitor state:", err);
+    }
+  };
+
+  // Refresh metrics periodically while monitor is running
+  useEffect(() => {
+    if (!focusMonitorRunning) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const metrics = await invoke<FocusMonitorMetrics>("get_focus_monitor_metrics");
+        setFocusMonitorMetrics(metrics);
+      } catch (err) {
+        console.error("Failed to refresh metrics:", err);
+      }
+    }, 2000); // Refresh every 2 seconds
+
+    return () => clearInterval(interval);
+  }, [focusMonitorRunning]);
+
+  // Toggle focus monitor
+  const handleToggleFocusMonitor = async () => {
+    try {
+      if (focusMonitorRunning) {
+        await invoke("stop_focus_monitor");
+        setFocusMonitorRunning(false);
+        setFocusMonitorMetrics(null);
+        console.log("✅ Focus monitor stopped");
+      } else {
+        await invoke("start_focus_monitor");
+        setFocusMonitorRunning(true);
+        console.log("✅ Focus monitor started");
+      }
+    } catch (err) {
+      setError(`Focus monitor error: ${err}`);
+      console.error("Focus monitor error:", err);
+    }
+  };
+
+  // Update focus monitor config
+  const handleUpdateFocusMonitorConfig = async () => {
+    try {
+      await invoke("set_focus_monitor_config", {
+        pollIntervalMs: focusMonitorConfig.poll_interval_ms,
+        debounceMs: focusMonitorConfig.debounce_ms,
+      });
+      console.log("✅ Focus monitor config updated");
+    } catch (err) {
+      setError(`Failed to update config: ${err}`);
+    }
+  };
 
   const handleSave = async () => {
     setError("");
@@ -133,6 +227,99 @@ export function Settings({ onClose }: SettingsProps) {
             <p className="help-text">
               Format: CommandOrControl+Shift+Key (e.g., CommandOrControl+Shift+P)
             </p>
+          </div>
+
+          {/* Focus Monitor Settings (Sprint 6) */}
+          <div className="settings-section focus-monitor-section">
+            <h3>Background Focus Monitoring</h3>
+            <p className="help-text">
+              When enabled, Promptimus automatically detects text fields and shows
+              the floating icon without requiring the hotkey.
+            </p>
+
+            <div className="focus-monitor-toggle">
+              <button
+                className={`toggle-btn ${focusMonitorRunning ? 'running' : 'stopped'}`}
+                onClick={handleToggleFocusMonitor}
+              >
+                {focusMonitorRunning ? '⏹ Stop Monitor' : '▶ Start Monitor'}
+              </button>
+              <span className={`status-badge ${focusMonitorRunning ? 'running' : 'stopped'}`}>
+                {focusMonitorRunning ? 'Running' : 'Stopped'}
+              </span>
+            </div>
+
+            <div className="config-sliders">
+              <div className="slider-group">
+                <label>Poll Interval: {focusMonitorConfig.poll_interval_ms}ms</label>
+                <input
+                  type="range"
+                  min="50"
+                  max="500"
+                  step="50"
+                  value={focusMonitorConfig.poll_interval_ms}
+                  onChange={(e) => setFocusMonitorConfig({
+                    ...focusMonitorConfig,
+                    poll_interval_ms: parseInt(e.target.value)
+                  })}
+                  onMouseUp={handleUpdateFocusMonitorConfig}
+                />
+                <span className="slider-hint">Lower = more responsive, higher = less CPU</span>
+              </div>
+
+              <div className="slider-group">
+                <label>Debounce Time: {focusMonitorConfig.debounce_ms}ms</label>
+                <input
+                  type="range"
+                  min="100"
+                  max="1000"
+                  step="100"
+                  value={focusMonitorConfig.debounce_ms}
+                  onChange={(e) => setFocusMonitorConfig({
+                    ...focusMonitorConfig,
+                    debounce_ms: parseInt(e.target.value)
+                  })}
+                  onMouseUp={handleUpdateFocusMonitorConfig}
+                />
+                <span className="slider-hint">Time to wait before showing icon (prevents flickering)</span>
+              </div>
+            </div>
+
+            {focusMonitorMetrics && (
+              <div className="monitor-metrics">
+                <h4>Monitor Statistics</h4>
+                <div className="metrics-grid">
+                  <div className="metric">
+                    <span className="metric-value">{focusMonitorMetrics.poll_count}</span>
+                    <span className="metric-label">Poll Count</span>
+                  </div>
+                  <div className="metric">
+                    <span className="metric-value">{focusMonitorMetrics.text_fields_detected}</span>
+                    <span className="metric-label">Fields Detected</span>
+                  </div>
+                  <div className="metric">
+                    <span className="metric-value">{focusMonitorMetrics.icons_shown}</span>
+                    <span className="metric-label">Icons Shown</span>
+                  </div>
+                  <div className="metric">
+                    <span className="metric-value">{focusMonitorMetrics.avg_poll_time_us.toFixed(0)}μs</span>
+                    <span className="metric-label">Avg Poll Time</span>
+                  </div>
+                  <div className="metric">
+                    <span className="metric-value">{focusMonitorMetrics.uptime_seconds}s</span>
+                    <span className="metric-label">Uptime</span>
+                  </div>
+                  <div className="metric">
+                    <span className="metric-value">{focusMonitorMetrics.error_count}</span>
+                    <span className="metric-label">Errors</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="warning-banner">
+              ⚠️ Background monitoring uses ~1-2% CPU. Disable if you notice performance issues.
+            </div>
           </div>
 
           {error && (

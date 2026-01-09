@@ -19,3 +19,10 @@ pub fn restore_clipboard(text: String) -> Result<(), String> {
     set_clipboard(formats::Unicode, &text)
         .map_err(|e| format!("Failed to restore clipboard: {}", e))
 }
+
+/// Internal helper to set clipboard (not a Tauri command)
+/// Used by accessibility module for text replacement workflows
+pub fn set_clipboard_internal(text: &str) -> Result<(), String> {
+    set_clipboard(formats::Unicode, text)
+        .map_err(|e| format!("Failed to set clipboard: {}", e))
+}

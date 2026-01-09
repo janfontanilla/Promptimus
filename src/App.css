@@ -446,3 +446,165 @@ kbd {
 .btn-secondary:hover {
   background: rgba(100, 100, 100, 0.5);
 }
+
+/* Focus Monitor Settings (Sprint 6) */
+.focus-monitor-section {
+  background: rgba(59, 130, 246, 0.05);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 16px;
+}
+
+.focus-monitor-section h3 {
+  margin-bottom: 8px;
+  color: #3b82f6;
+}
+
+.focus-monitor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.toggle-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.toggle-btn.stopped {
+  background: #22c55e;
+  color: white;
+}
+
+.toggle-btn.stopped:hover {
+  background: #16a34a;
+}
+
+.toggle-btn.running {
+  background: #ef4444;
+  color: white;
+}
+
+.toggle-btn.running:hover {
+  background: #dc2626;
+}
+
+.status-badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-badge.running {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.status-badge.stopped {
+  background: rgba(156, 163, 175, 0.2);
+  color: #9ca3af;
+}
+
+.config-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-group label {
+  font-size: 13px;
+  color: #d0d0d0;
+}
+
+.slider-group input[type="range"] {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(100, 100, 100, 0.4);
+  cursor: pointer;
+}
+
+.slider-group input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.slider-group input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.slider-hint {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.monitor-metrics {
+  margin: 16px 0;
+  padding: 16px;
+  background: rgba(40, 40, 40, 0.5);
+  border-radius: 8px;
+}
+
+.monitor-metrics h4 {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #d0d0d0;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 8px;
+}
+
+.metric-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.metric-label {
+  font-size: 10px;
+  color: #9ca3af;
+  text-align: center;
+}
+
+.warning-banner {
+  padding: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 8px;
+  color: #f59e0b;
+  font-size: 12px;
+  margin-top: 12px;
+}

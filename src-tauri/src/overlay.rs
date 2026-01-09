@@ -14,6 +14,7 @@ pub fn create_overlay_window(app: &AppHandle) -> Result<(), Box<dyn std::error::
     .always_on_top(true)
     .visible(false)
     .transparent(true)
+    .drag_and_drop(false)  // Disable drag-and-drop to avoid COM conflicts
     .build()?;
 
     println!("Overlay window created");

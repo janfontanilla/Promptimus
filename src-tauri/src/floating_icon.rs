@@ -51,6 +51,7 @@ pub fn create_floating_icon_window(app: &tauri::AppHandle) -> Result<()> {
     .always_on_top(true)
     .skip_taskbar(true)
     .visible(false) // Start hidden
+    .drag_and_drop(false)  // Disable drag-and-drop to avoid COM conflicts
     .build()
     .map_err(|e| anyhow!("Failed to create floating icon window: {}", e))?;
 

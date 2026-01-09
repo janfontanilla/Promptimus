@@ -17,6 +17,9 @@ mod floating_icon; // Floating icon window management
 #[cfg(target_os = "windows")]
 mod accessibility_win; // Windows UI Automation
 
+#[cfg(target_os = "windows")]
+mod focus_monitor; // Background focus monitoring
+
 #[cfg(target_os = "macos")]
 mod accessibility_mac; // macOS NSAccessibility (TODO)
 
@@ -30,7 +33,9 @@ pub struct AppState {
     pub rate_limiter: rate_limiter::RateLimiter,
     pub blocklist: validator::BlocklistConfig,
     #[cfg(target_os = "windows")]
-    pub accessibility: Arc<Mutex<accessibility_win::AccessibilityMonitor>>, // Windows accessibility
+    pub accessibility: Arc<Mutex<Option<accessibility_win::AccessibilityMonitor>>>, // Windows accessibility (lazily initialized)
+    #[cfg(target_os = "windows")]
+    pub focus_monitor: Arc<Mutex<focus_monitor::FocusMonitor>>, // Background focus monitoring
 }
 
 #[tauri::command]
@@ -263,33 +268,112 @@ fn is_app_blocked(app_name: String, state: tauri::State<'_, AppState>) -> bool {
 #[cfg(target_os = "windows")]
 #[tauri::command]
 fn get_focused_field_info(state: tauri::State<'_, AppState>) -> Result<Option<serde_json::Value>, String> {
-    let monitor = state.accessibility.lock().unwrap();
+    let mut monitor_opt = state.accessibility.lock().unwrap();
 
-    match monitor.update_focused_field() {
-        Ok(Some(field)) => {
-            let info = serde_json::json!({
-                "text": field.text,
-                "bounds": {
-                    "left": field.bounds.left,
-                    "top": field.bounds.top,
-                    "right": field.bounds.right,
-                    "bottom": field.bounds.bottom,
-                },
-                "elementType": field.element_type,
-            });
-            Ok(Some(info))
-        }
-        Ok(None) => Ok(None),
-        Err(e) => Err(e.to_string()),
+    // Ensure monitor is initialized
+    if monitor_opt.is_none() {
+        return Err("Accessibility monitor not initialized".to_string());
     }
+
+    let monitor = monitor_opt.as_mut().unwrap();
+
+    // Get focused field info
+    let focused_field = match monitor.update_focused_field() {
+        Ok(Some(field)) => field,
+        Ok(None) => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+
+    // Check blocklist if we found a focused field
+    // Get process name from the focused element
+    let process_name = monitor.get_focused_process_name()
+        .unwrap_or_else(|_| "unknown".to_string());
+
+    println!("🔍 Checking blocklist for process: {}", process_name);
+
+    if state.blocklist.is_app_blocked(&process_name) {
+        println!("🚫 App blocked by security policy: {}", process_name);
+        return Ok(None);
+    }
+
+    let info = serde_json::json!({
+        "text": focused_field.text,
+        "bounds": {
+            "left": focused_field.bounds.left,
+            "top": focused_field.bounds.top,
+            "right": focused_field.bounds.right,
+            "bottom": focused_field.bounds.bottom,
+        },
+        "element_type": focused_field.element_type,
+    });
+    Ok(Some(info))
 }
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
 fn replace_focused_field_text(text: String, state: tauri::State<'_, AppState>) -> Result<(), String> {
-    let monitor = state.accessibility.lock().unwrap();
+    let mut monitor_opt = state.accessibility.lock().unwrap();
+
+    // Ensure monitor is initialized
+    if monitor_opt.is_none() {
+        return Err("Accessibility monitor not initialized".to_string());
+    }
+
+    let monitor = monitor_opt.as_mut().unwrap();
     monitor.replace_text_in_focused_field(&text)
         .map_err(|e| e.to_string())
+}
+
+// Focus Monitor commands (Windows only)
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn start_focus_monitor(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    let mut monitor = state.focus_monitor.lock().map_err(|e| e.to_string())?;
+    monitor.start(app)
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn stop_focus_monitor(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    let mut monitor = state.focus_monitor.lock().map_err(|e| e.to_string())?;
+    monitor.stop()
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn is_focus_monitor_running(state: tauri::State<'_, AppState>) -> Result<bool, String> {
+    let monitor = state.focus_monitor.lock().map_err(|e| e.to_string())?;
+    Ok(monitor.is_running())
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn get_focus_monitor_config(state: tauri::State<'_, AppState>) -> Result<focus_monitor::FocusMonitorConfig, String> {
+    let monitor = state.focus_monitor.lock().map_err(|e| e.to_string())?;
+    Ok(monitor.get_config())
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn set_focus_monitor_config(
+    poll_interval_ms: u64,
+    debounce_ms: u64,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    let monitor = state.focus_monitor.lock().map_err(|e| e.to_string())?;
+    monitor.set_config(poll_interval_ms, debounce_ms);
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn get_focus_monitor_metrics(state: tauri::State<'_, AppState>) -> Result<focus_monitor::FocusMonitorMetrics, String> {
+    let monitor = state.focus_monitor.lock().map_err(|e| e.to_string())?;
+    Ok(monitor.get_metrics())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -367,22 +451,13 @@ pub fn run() {
         }
     };
 
-    // Initialize accessibility monitor (Windows only)
+    // Placeholder for accessibility monitor - will be initialized after Tauri setup
     #[cfg(target_os = "windows")]
-    let accessibility = {
-        match accessibility_win::AccessibilityMonitor::new() {
-            Ok(monitor) => {
-                println!("✅ Windows UI Automation initialized");
-                Arc::new(Mutex::new(monitor))
-            }
-            Err(e) => {
-                eprintln!("⚠️  Failed to initialize accessibility monitor: {}", e);
-                eprintln!("   Falling back to clipboard-based workflow");
-                // Create a default/disabled monitor as fallback
-                Arc::new(Mutex::new(accessibility_win::AccessibilityMonitor::new().unwrap()))
-            }
-        }
-    };
+    let accessibility = Arc::new(Mutex::new(None::<accessibility_win::AccessibilityMonitor>));
+
+    // Create focus monitor (background monitoring - disabled by default)
+    #[cfg(target_os = "windows")]
+    let focus_monitor_instance = Arc::new(Mutex::new(focus_monitor::FocusMonitor::new()));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -397,6 +472,8 @@ pub fn run() {
             blocklist,
             #[cfg(target_os = "windows")]
             accessibility,
+            #[cfg(target_os = "windows")]
+            focus_monitor: focus_monitor_instance,
         })
         .invoke_handler(tauri::generate_handler![
             greet,
@@ -440,6 +517,19 @@ pub fn run() {
             get_focused_field_info,
             #[cfg(target_os = "windows")]
             replace_focused_field_text,
+            // Focus monitor commands (Windows only)
+            #[cfg(target_os = "windows")]
+            start_focus_monitor,
+            #[cfg(target_os = "windows")]
+            stop_focus_monitor,
+            #[cfg(target_os = "windows")]
+            is_focus_monitor_running,
+            #[cfg(target_os = "windows")]
+            get_focus_monitor_config,
+            #[cfg(target_os = "windows")]
+            set_focus_monitor_config,
+            #[cfg(target_os = "windows")]
+            get_focus_monitor_metrics,
         ])
         .setup(|app| {
             let main_window = app.get_webview_window("main").unwrap();
@@ -456,6 +546,31 @@ pub fn run() {
             // Create floating icon window
             if let Err(e) = floating_icon::create_floating_icon_window(&app.handle()) {
                 eprintln!("Failed to create floating icon window: {}", e);
+            }
+
+            // Initialize Windows UI Automation AFTER all windows are created
+            #[cfg(target_os = "windows")]
+            {
+                use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+
+                // Initialize COM for this thread (required for Windows UI Automation)
+                unsafe {
+                    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                }
+
+                let state = app.state::<AppState>();
+                let mut accessibility = state.accessibility.lock().unwrap();
+
+                match accessibility_win::AccessibilityMonitor::new() {
+                    Ok(monitor) => {
+                        println!("✅ Windows UI Automation initialized");
+                        *accessibility = Some(monitor);
+                    }
+                    Err(e) => {
+                        eprintln!("⚠️  Failed to initialize accessibility monitor: {}", e);
+                        eprintln!("   Falling back to clipboard-based workflow");
+                    }
+                }
             }
 
             Ok(())

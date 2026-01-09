@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { FocusedField } from './types';
 import "./floating-icon.css";
 
 interface FloatingIconState {
@@ -38,15 +39,33 @@ function FloatingIcon() {
   }, []);
 
   const handleClick = async () => {
-    console.log("Floating icon clicked - triggering optimization");
+    console.log("🖱️  Floating icon clicked!");
 
-    // Hide the icon
-    await invoke("hide_floating_icon");
+    try {
+      // Get the focused field info (includes text content)
+      const focusedField = await invoke<FocusedField | null>("get_focused_field_info");
 
-    // Trigger the optimization flow (same as hotkey)
-    // This will be implemented when we integrate with the LLM flow
-    // For now, just log
-    console.log("TODO: Trigger optimization flow from icon click");
+      if (!focusedField) {
+        console.error("❌ No focused field found when icon was clicked");
+        await invoke("hide_floating_icon");
+        return;
+      }
+
+      console.log(`✅ Got focused field text: ${focusedField.text.length} chars`);
+      console.log(`📋 Element type: ${focusedField.element_type}`);
+
+      // Hide the floating icon
+      await invoke("hide_floating_icon");
+
+      // Show overlay with the focused field's text
+      await invoke("show_overlay", { text: focusedField.text });
+
+      console.log("✅ Overlay shown with focused field text");
+    } catch (err) {
+      console.error("❌ Error in floating icon click handler:", err);
+      // Hide icon even on error
+      await invoke("hide_floating_icon");
+    }
   };
 
   return (

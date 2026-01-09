@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Settings } from "./components/Settings";
 import { FirstRunDialog } from "./components/FirstRunDialog";
 import History from "./components/History";
+import type { FocusedField } from './types';
 import "./App.css";
 
 // Format hotkey string for display (e.g., "CommandOrControl+Shift+P" -> "Ctrl+Shift+P")
@@ -65,9 +66,31 @@ function App() {
     const unlistenHotkey = listen<{ timestamp: number }>("hotkey-pressed", async (event) => {
       console.log(`✅ Hotkey pressed at ${event.payload.timestamp}`);
       setError("");
-      setStatus("Capturing clipboard...");
+      setStatus("Checking focused field...");
 
       try {
+        // First, try to get focused field info via Windows UI Automation
+        const focusedField = await invoke<FocusedField | null>("get_focused_field_info");
+
+        if (focusedField) {
+          console.log("✅ Focused field detected:", focusedField);
+
+          // Calculate icon position (8px offset from bottom-right of field)
+          const iconX = focusedField.bounds.right + 8;
+          const iconY = focusedField.bounds.top;
+
+          console.log(`📍 Showing floating icon at (${iconX}, ${iconY})`);
+
+          // Show floating icon at calculated position
+          await invoke("show_floating_icon", { x: iconX, y: iconY });
+          setStatus("Click floating icon to optimize");
+          return;
+        }
+
+        // Fallback to clipboard workflow if no focused field detected
+        console.log("ℹ️  No focused field detected, using clipboard workflow");
+        setStatus("Capturing clipboard...");
+
         const clipboardText = await invoke<string>("capture_clipboard");
 
         if (!clipboardText || clipboardText.trim() === "") {
@@ -76,13 +99,11 @@ function App() {
           return;
         }
 
-        // API key is now loaded from .env file in Rust backend - no need to check here
-
         console.log("Showing overlay with text:", clipboardText.substring(0, 50) + "...");
         setStatus("Processing...");
         await invoke("show_overlay", { text: clipboardText });
       } catch (err) {
-        console.error("Error handling hotkey:", err);
+        console.error("Hotkey handler error:", err);
         setError(`Error: ${err}`);
         setStatus("Ready");
       }
@@ -101,11 +122,39 @@ function App() {
       setStatus("Ready");
     });
 
+    // Focus monitor events (background monitoring - Sprint 6)
+    const unlistenFocusMonitorShowIcon = listen<{ x: number; y: number }>(
+      "focus-monitor-show-icon",
+      async (event) => {
+        console.log("🔔 Focus monitor: show icon at", event.payload);
+        try {
+          await invoke("show_floating_icon", {
+            x: event.payload.x,
+            y: event.payload.y,
+          });
+          setStatus("Click floating icon to optimize");
+        } catch (err) {
+          console.error("Failed to show floating icon:", err);
+        }
+      }
+    );
+
+    const unlistenFocusMonitorHideIcon = listen("focus-monitor-hide-icon", async () => {
+      console.log("🔕 Focus monitor: hide icon");
+      try {
+        await invoke("hide_floating_icon");
+      } catch (err) {
+        // Icon might already be hidden, that's OK
+      }
+    });
+
     return () => {
       unlistenReady.then((fn) => fn());
       unlistenHotkey.then((fn) => fn());
       unlistenLLMComplete.then((fn) => fn());
       unlistenLLMError.then((fn) => fn());
+      unlistenFocusMonitorShowIcon.then((fn) => fn());
+      unlistenFocusMonitorHideIcon.then((fn) => fn());
     };
   }, []);
 
